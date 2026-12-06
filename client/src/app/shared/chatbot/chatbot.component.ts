@@ -205,11 +205,14 @@ export class ChatbotComponent {
 
     while ((match = tokenRegex.exec(normalized)) !== null) {
       if (match.index > lastIndex) {
-        segments.push({
-          type: 'text',
-          value: normalized.slice(lastIndex, match.index),
-          label: '',
-        });
+        const plain = normalized.slice(lastIndex, match.index).replace(/\*\*/g, '');
+        if (plain) {
+          segments.push({
+            type: 'text',
+            value: plain,
+            label: '',
+          });
+        }
       }
 
       const fullMatch = match[0];
@@ -261,11 +264,14 @@ export class ChatbotComponent {
     }
 
     if (lastIndex < normalized.length) {
-      segments.push({
-        type: 'text',
-        value: normalized.slice(lastIndex),
-        label: '',
-      });
+      const tail = normalized.slice(lastIndex).replace(/\*\*/g, '');
+      if (tail) {
+        segments.push({
+          type: 'text',
+          value: tail,
+          label: '',
+        });
+      }
     }
 
     return segments;
