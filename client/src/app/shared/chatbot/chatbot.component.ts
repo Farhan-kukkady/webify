@@ -190,14 +190,14 @@ export class ChatbotComponent {
     // Convert leading markdown bullets (* item) into clean bullet dots
     const normalized = text.replace(/^[ \t]*\*[ \t]+/gm, '• ');
 
-    // Matches:
-    // 1. Markdown internal route links: [Label](/work)
-    // 2. Markdown external links: [Label](https://...)
+    // Matches (including optional **bold** wrappers around links):
+    // 1. Markdown internal route links: [Label](/work) or **[Label](/work)**
+    // 2. Markdown external links: [Label](https://...) or **[Label](https://...)**
     // 3. Bold text: **text**
     // 4. Bare external URLs: https://...
     // 5. Bare internal routes: /work, /products, /pricing, /contact
     const tokenRegex =
-      /(\[([^\]]+)\]\((\/(?:work|products|pricing|contact)\/?)\)|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|\*\*[^*]+\*\*|https?:\/\/[^\s)<>,"']+|(?<=^|[\s(])\/(?:work|products|pricing|contact)\/?(?=$|[\s).,!?;:]))/g;
+      /((?:\*\*)?\[([^\]]+)\]\((\/(?:work|products|pricing|contact)\/?)\)(?:\*\*)?|(?:\*\*)?\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)(?:\*\*)?|\*\*[^*]+\*\*|https?:\/\/[^\s)<>,"']+|(?<=^|[\s(])\/(?:work|products|pricing|contact)\/?(?=$|[\s).,!?;:]))/g;
 
     const segments: MessageSegment[] = [];
     let lastIndex = 0;
@@ -223,13 +223,13 @@ export class ChatbotComponent {
         segments.push({
           type: 'route',
           value: cleanRoute,
-          label: mdRouteLabel,
+          label: mdRouteLabel.replace(/\*\*/g, '').trim(),
         });
       } else if (mdUrlLabel && mdUrlHref) {
         segments.push({
           type: 'url',
           value: mdUrlHref,
-          label: mdUrlLabel,
+          label: mdUrlLabel.replace(/\*\*/g, '').trim(),
         });
       } else if (fullMatch.startsWith('**') && fullMatch.endsWith('**')) {
         segments.push({
