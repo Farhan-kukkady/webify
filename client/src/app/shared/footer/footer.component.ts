@@ -28,7 +28,7 @@ export class FooterComponent {
     { label: 'Signature Sites', route: '/products' },
     { label: 'Work & Portfolio', route: '/work' },
     { label: 'Pricing & FAQ', route: '/pricing' },
-    { label: 'Our Story', anchor: 'about' },
+    { label: 'About Us', anchor: 'about' },
     { label: 'Contact', route: '/contact' },
   ];
 

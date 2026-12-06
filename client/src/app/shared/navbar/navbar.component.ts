@@ -28,7 +28,7 @@ export class NavbarComponent implements OnInit, OnDestroy {
     { label: 'Signature', route: '/products', isNew: true },
     { label: 'Work', route: '/work' },
     { label: 'Pricing & FAQ', route: '/pricing' },
-    { label: 'Our Story', anchor: 'about' },
+    { label: 'About Us', anchor: 'about' },
     { label: 'Contact', route: '/contact' },
   ];
 
