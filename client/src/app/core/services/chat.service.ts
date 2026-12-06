@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Observable, throwError } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { catchError, timeout } from 'rxjs/operators';
 import { environment } from '../../../environments/environment';
 
 export interface ApiChatMessage {
@@ -24,10 +24,19 @@ export class ChatService {
   sendMessage(messages: ApiChatMessage[]): Observable<ChatApiResponse> {
     return this.http
       .post<ChatApiResponse>(this.apiUrl, { messages })
-      .pipe(catchError(this.handleError));
+      .pipe(timeout(20000), catchError(this.handleError));
   }
 
-  private handleError(error: HttpErrorResponse): Observable<never> {
+  private handleError(error: HttpErrorResponse | Error): Observable<never> {
+    if (!(error instanceof HttpErrorResponse)) {
+      return throwError(
+        () =>
+          new Error(
+            'Response took a bit too long. Please try again or reach us directly on WhatsApp at https://wa.me/916361861352.',
+          ),
+      );
+    }
+
     const serverMessage =
       typeof error.error?.error === 'string' && error.error.error.trim().length > 0
         ? error.error.error

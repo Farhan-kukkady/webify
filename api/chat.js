@@ -1,74 +1,66 @@
 const { WEBIFY_KNOWLEDGE } = require('./knowledge');
 
 const PREFERRED_MODELS = [
-  'gemini-2.5-flash',
   'gemini-2.5-flash-lite',
+  'gemini-2.5-flash',
   'gemini-2.0-flash',
-  'gemini-flash-latest',
 ];
 
-async function generateWithModel(apiKey, model, contents) {
+async function generateWithModel(apiKey, model, contents, timeoutMs = 6000) {
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const started = Date.now();
 
-  const response = await fetch(endpoint, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      systemInstruction: {
-        parts: [{ text: WEBIFY_KNOWLEDGE }],
-      },
-      contents,
-      generationConfig: {
-        temperature: 0.7,
-        topP: 0.9,
-        maxOutputTokens: 1200,
-      },
-    }),
-  });
+  try {
+    const response = await fetch(endpoint, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      signal: AbortSignal.timeout(timeoutMs),
+      body: JSON.stringify({
+        systemInstruction: {
+          parts: [{ text: WEBIFY_KNOWLEDGE }],
+        },
+        contents,
+        generationConfig: {
+          temperature: 0.7,
+          topP: 0.9,
+          maxOutputTokens: 800,
+        },
+      }),
+    });
 
-  const data = await response.json().catch(() => ({}));
+    const data = await response.json().catch(() => ({}));
+    const ms = Date.now() - started;
 
-  if (response.ok) {
-    const reply = data?.candidates?.[0]?.content?.parts
-      ?.map((p) => p.text || '')
-      .join('')
-      .trim();
+    if (response.ok) {
+      const reply = data?.candidates?.[0]?.content?.parts
+        ?.map((p) => p.text || '')
+        .join('')
+        .trim();
 
-    if (reply) {
-      return { ok: true, reply };
+      if (reply) {
+        return { ok: true, reply };
+      }
+      return {
+        ok: false,
+        status: response.status,
+        ms,
+        error: `Empty reply (finishReason: ${data?.candidates?.[0]?.finishReason || 'unknown'})`,
+      };
     }
+
     return {
       ok: false,
       status: response.status,
-      error: `Empty reply (finishReason: ${data?.candidates?.[0]?.finishReason || 'unknown'})`,
+      ms,
+      error: data?.error?.message || `HTTP ${response.status}`,
     };
-  }
-
-  return {
-    ok: false,
-    status: response.status,
-    error: data?.error?.message || `HTTP ${response.status}`,
-  };
-}
-
-async function discoverFlashModel(apiKey) {
-  try {
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`,
-    );
-    if (!res.ok) return null;
-    const data = await res.json();
-    const models = Array.isArray(data?.models) ? data.models : [];
-    const candidate = models.find(
-      (m) =>
-        Array.isArray(m.supportedGenerationMethods) &&
-        m.supportedGenerationMethods.includes('generateContent') &&
-        /flash/i.test(m.name || '') &&
-        !/tts|image|audio|lite-preview-tts/i.test(m.name || ''),
-    );
-    return candidate ? candidate.name.replace(/^models\//, '') : null;
-  } catch {
-    return null;
+  } catch (err) {
+    return {
+      ok: false,
+      status: 0,
+      ms: Date.now() - started,
+      error: err?.message || 'Network/timeout error',
+    };
   }
 }
 
@@ -76,27 +68,17 @@ async function callGemini(apiKey, contents) {
   const errors = [];
 
   for (const model of PREFERRED_MODELS) {
-    const result = await generateWithModel(apiKey, model, contents);
+    const result = await generateWithModel(apiKey, model, contents, 6000);
     if (result.ok) {
       return result.reply;
     }
 
-    errors.push(`${model} (${result.status}): ${result.error}`);
+    errors.push(`${model} (${result.status}, ${result.ms}ms): ${result.error}`);
     console.warn(`[Nova Chat] ${model} failed (${result.status}):`, result.error);
 
-    // Stop immediately on invalid API key or permission failure
+    // Stop immediately on invalid API key, permission error, or quota exhaustion
     if (result.status === 400 && /API key/i.test(result.error)) break;
     if (result.status === 401 || result.status === 403) break;
-  }
-
-  // Try dynamically discovering an active Flash model if model names changed
-  const discovered = await discoverFlashModel(apiKey);
-  if (discovered && !PREFERRED_MODELS.includes(discovered)) {
-    const result = await generateWithModel(apiKey, discovered, contents);
-    if (result.ok) {
-      return result.reply;
-    }
-    errors.push(`${discovered} (${result.status}): ${result.error}`);
   }
 
   throw new Error(errors.join(' | ') || 'Unable to generate a response.');
