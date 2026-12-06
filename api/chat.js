@@ -1,12 +1,11 @@
 const { WEBIFY_KNOWLEDGE } = require('./knowledge');
 
 const PREFERRED_MODELS = [
-  'gemini-2.5-flash-lite',
-  'gemini-2.5-flash',
-  'gemini-2.0-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-3.8-flash',
 ];
 
-async function generateWithModel(apiKey, model, contents, timeoutMs = 6000) {
+async function generateWithModel(apiKey, model, contents, timeoutMs = 8000) {
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
   const started = Date.now();
 
@@ -23,7 +22,7 @@ async function generateWithModel(apiKey, model, contents, timeoutMs = 6000) {
         generationConfig: {
           temperature: 0.7,
           topP: 0.9,
-          maxOutputTokens: 800,
+          maxOutputTokens: 700,
         },
       }),
     });
@@ -64,11 +63,33 @@ async function generateWithModel(apiKey, model, contents, timeoutMs = 6000) {
   }
 }
 
+async function discoverFlashModel(apiKey) {
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`,
+      { signal: AbortSignal.timeout(4000) },
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    const models = Array.isArray(data?.models) ? data.models : [];
+    const candidate = models.find(
+      (m) =>
+        Array.isArray(m.supportedGenerationMethods) &&
+        m.supportedGenerationMethods.includes('generateContent') &&
+        /flash/i.test(m.name || '') &&
+        !/tts|image|audio/i.test(m.name || ''),
+    );
+    return candidate ? candidate.name.replace(/^models\//, '') : null;
+  } catch {
+    return null;
+  }
+}
+
 async function callGemini(apiKey, contents) {
   const errors = [];
 
   for (const model of PREFERRED_MODELS) {
-    const result = await generateWithModel(apiKey, model, contents, 6000);
+    const result = await generateWithModel(apiKey, model, contents, 8000);
     if (result.ok) {
       return result.reply;
     }
@@ -76,9 +97,18 @@ async function callGemini(apiKey, contents) {
     errors.push(`${model} (${result.status}, ${result.ms}ms): ${result.error}`);
     console.warn(`[Nova Chat] ${model} failed (${result.status}):`, result.error);
 
-    // Stop immediately on invalid API key, permission error, or quota exhaustion
     if (result.status === 400 && /API key/i.test(result.error)) break;
     if (result.status === 401 || result.status === 403) break;
+  }
+
+  // Fallback discovery only if preferred models all failed
+  const discovered = await discoverFlashModel(apiKey);
+  if (discovered && !PREFERRED_MODELS.includes(discovered)) {
+    const result = await generateWithModel(apiKey, discovered, contents, 8000);
+    if (result.ok) {
+      return result.reply;
+    }
+    errors.push(`${discovered} (${result.status}, ${result.ms}ms): ${result.error}`);
   }
 
   throw new Error(errors.join(' | ') || 'Unable to generate a response.');

@@ -187,33 +187,59 @@ export class ChatbotComponent {
   }
 
   private parseSegments(text: string): MessageSegment[] {
-    // Matches **bold**, https://... URLs, or internal routes (/work, /products, /pricing, /contact)
+    // Convert leading markdown bullets (* item) into clean bullet dots
+    const normalized = text.replace(/^[ \t]*\*[ \t]+/gm, '• ');
+
+    // Matches:
+    // 1. Markdown internal route links: [Label](/work)
+    // 2. Markdown external links: [Label](https://...)
+    // 3. Bold text: **text**
+    // 4. Bare external URLs: https://...
+    // 5. Bare internal routes: /work, /products, /pricing, /contact
     const tokenRegex =
-      /(\*\*[^*]+\*\*|https?:\/\/[^\s)<>,"']+|(?<=^|[\s(])\/(?:work|products|pricing|contact)\b)/g;
+      /(\[([^\]]+)\]\((\/(?:work|products|pricing|contact)\/?)\)|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|\*\*[^*]+\*\*|https?:\/\/[^\s)<>,"']+|(?<=^|[\s(])\/(?:work|products|pricing|contact)\/?(?=$|[\s).,!?;:]))/g;
 
     const segments: MessageSegment[] = [];
     let lastIndex = 0;
     let match: RegExpExecArray | null;
 
-    while ((match = tokenRegex.exec(text)) !== null) {
+    while ((match = tokenRegex.exec(normalized)) !== null) {
       if (match.index > lastIndex) {
         segments.push({
           type: 'text',
-          value: text.slice(lastIndex, match.index),
+          value: normalized.slice(lastIndex, match.index),
           label: '',
         });
       }
 
-      const token = match[0];
-      if (token.startsWith('**') && token.endsWith('**')) {
+      const fullMatch = match[0];
+      const mdRouteLabel = match[2];
+      const mdRoutePath = match[3];
+      const mdUrlLabel = match[4];
+      const mdUrlHref = match[5];
+
+      if (mdRouteLabel && mdRoutePath) {
+        const cleanRoute = mdRoutePath.replace(/\/$/, '');
+        segments.push({
+          type: 'route',
+          value: cleanRoute,
+          label: mdRouteLabel,
+        });
+      } else if (mdUrlLabel && mdUrlHref) {
+        segments.push({
+          type: 'url',
+          value: mdUrlHref,
+          label: mdUrlLabel,
+        });
+      } else if (fullMatch.startsWith('**') && fullMatch.endsWith('**')) {
         segments.push({
           type: 'bold',
-          value: token.slice(2, -2),
-          label: token.slice(2, -2),
+          value: fullMatch.slice(2, -2),
+          label: fullMatch.slice(2, -2),
         });
-      } else if (token.startsWith('http')) {
-        const cleanUrl = token.replace(/[.,!?;:]+$/, '');
-        const trailing = token.slice(cleanUrl.length);
+      } else if (fullMatch.startsWith('http')) {
+        const cleanUrl = fullMatch.replace(/[.,!?;:]+$/, '');
+        const trailing = fullMatch.slice(cleanUrl.length);
         segments.push({
           type: 'url',
           value: cleanUrl,
@@ -223,20 +249,21 @@ export class ChatbotComponent {
           segments.push({ type: 'text', value: trailing, label: '' });
         }
       } else {
+        const cleanRoute = fullMatch.replace(/\/$/, '');
         segments.push({
           type: 'route',
-          value: token,
-          label: ROUTE_LABELS[token] || token,
+          value: cleanRoute,
+          label: ROUTE_LABELS[cleanRoute] || cleanRoute,
         });
       }
 
       lastIndex = tokenRegex.lastIndex;
     }
 
-    if (lastIndex < text.length) {
+    if (lastIndex < normalized.length) {
       segments.push({
         type: 'text',
-        value: text.slice(lastIndex),
+        value: normalized.slice(lastIndex),
         label: '',
       });
     }
