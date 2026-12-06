@@ -1,6 +1,6 @@
 import { Component, EventEmitter, Output } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 
 @Component({
   selector: 'app-footer',
@@ -55,12 +55,18 @@ export class FooterComponent {
     },
   ];
 
+  constructor(private router: Router) {}
+
   scrollTo(anchor: string, event: Event): void {
     event.preventDefault();
-    const el = document.getElementById(anchor);
-    if (el) {
-      const top = el.getBoundingClientRect().top + window.scrollY - 80;
-      window.scrollTo({ top, behavior: 'smooth' });
+    if (this.router.url === '/' || this.router.url.startsWith('/#')) {
+      const el = document.getElementById(anchor);
+      if (el) {
+        const top = el.getBoundingClientRect().top + window.scrollY - 80;
+        window.scrollTo({ top, behavior: 'smooth' });
+      }
+    } else {
+      this.router.navigate(['/'], { fragment: anchor });
     }
   }
 }

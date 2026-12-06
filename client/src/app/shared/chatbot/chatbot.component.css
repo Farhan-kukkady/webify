@@ -1,0 +1,46 @@
+.nova-panel-enter {
+  animation: novaSlideUp 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes novaSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.nova-dot {
+  animation: novaBounce 1.2s infinite ease-in-out;
+}
+
+.nova-dot-2 {
+  animation-delay: 0.18s;
+}
+
+.nova-dot-3 {
+  animation-delay: 0.36s;
+}
+
+@keyframes novaBounce {
+  0%, 80%, 100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  40% {
+    transform: translateY(-4px);
+    opacity: 1;
+  }
+}
+
+.nova-messages::-webkit-scrollbar {
+  width: 5px;
+}
+
+.nova-messages::-webkit-scrollbar-thumb {
+  background: rgba(59, 130, 246, 0.4);
+  border-radius: 9999px;
+}

@@ -6,6 +6,7 @@
 
 <app-footer (openAttestation)="modalService.openAttestation()"></app-footer>
 <app-whatsapp-button></app-whatsapp-button>
+<app-chatbot></app-chatbot>
 
 @if (modalService.isAttestationModalOpen()) {
   <app-attestation-modal

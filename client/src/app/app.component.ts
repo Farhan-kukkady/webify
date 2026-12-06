@@ -4,6 +4,7 @@ import { Router, RouterOutlet } from '@angular/router';
 import { NavbarComponent } from './shared/navbar/navbar.component';
 import { FooterComponent } from './shared/footer/footer.component';
 import { WhatsappButtonComponent } from './shared/whatsapp-button/whatsapp-button.component';
+import { ChatbotComponent } from './shared/chatbot/chatbot.component';
 import { AttestationModalComponent } from './shared/attestation-modal/attestation-modal.component';
 import { ModalService } from './core/services/modal.service';
 
@@ -16,6 +17,7 @@ import { ModalService } from './core/services/modal.service';
     NavbarComponent,
     FooterComponent,
     WhatsappButtonComponent,
+    ChatbotComponent,
     AttestationModalComponent,
   ],
   templateUrl: './app.component.html',
